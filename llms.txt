@@ -39,7 +39,7 @@ Harsh Kaptan works on AI orchestration, go-to-market (GTM) engineering and growt
 
 ## Experience
 
-### Weam.ai — AI Associate · AI Orchestrator, GTM & Growth Marketing
+### Weam.ai — AI Associate
 *07.2026 – Present*
 
 - **GTM:** Run AI-assisted outbound to multi-location franchises, covering ICP qualification, account research, decision-maker mapping, and personalised email and LinkedIn outreach.
