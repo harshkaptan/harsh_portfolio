@@ -4,8 +4,9 @@
 
 - Inlines assets/style.css into index.html (no render-blocking stylesheet request).
 - Stamps ?v=<hash> on common.js / home.js so visitors never get a stale copy.
+- Copies harsh-kaptan.md to llms.txt, the text version AI assistants look for.
 """
-import hashlib, os, re
+import hashlib, os, re, shutil
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
@@ -28,3 +29,4 @@ for f in ['assets/common.js', 'assets/home.js']:
 
 open('index.html', 'w', encoding='utf-8').write(html)
 print('inlined css:', len(css), 'bytes;', re.findall(r'\?v=[0-9a-f]+', html))
+shutil.copyfile('harsh-kaptan.md', 'llms.txt')

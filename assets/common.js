@@ -6,36 +6,90 @@ const EMAIL = 'harshkaptan@gmail.com';
 const SPOTIFY_TRACK = 'spotify:track:0VjIjW4GlUZAMYd2vXMi3b'; // Blinding Lights — The Weeknd
 
 /* ---------- Sounds ----------
-   Synthesised with Web Audio (no audio files), modelled on samworks.vercel.app:
-   - click():   a soft 45 ms "tick" for links and buttons
-   - shutter(): a camera-shutter snap for the theme switch */
+   Synthesised with Web Audio (no audio files). Soft, glassy and warm, in the
+   spirit of Apple's interface sounds. Each kind of click has its own:
+   - tick:    ordinary buttons            - swoosh: moving between sections
+   - pop:     links that open a new tab   - open / close: search and pop-ups
+   - on / off: play-pause, terminal       - success: Book a call
+   - swap:    profile photo               - meow:   waking the cat (a real recording)
+   - shutter: the theme switch */
 const sfx = (function () {
-  let ctx = null;
+  let ctx = null, bus = null;
   const ac = () => {
     ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
     if (ctx.state === 'suspended') ctx.resume();
+    if (!bus) {
+      // everything runs through one warm filter plus a hint of small-room echo
+      bus = ctx.createBiquadFilter(); bus.type = 'lowpass'; bus.frequency.value = 7500; bus.Q.value = 0.5;
+      const n = Math.floor(0.4 * ctx.sampleRate), ir = ctx.createBuffer(2, n, ctx.sampleRate);
+      for (let ch = 0; ch < 2; ch++) {
+        const d = ir.getChannelData(ch); let lp = 0;
+        for (let i = 0; i < n; i++) { lp += 0.35 * ((Math.random() * 2 - 1) - lp); d[i] = lp * Math.pow(1 - i / n, 3.5); }
+      }
+      const room = ctx.createConvolver(), wet = ctx.createGain();
+      room.buffer = ir; wet.gain.value = 0.22;
+      bus.connect(ctx.destination);
+      bus.connect(room).connect(wet).connect(ctx.destination);
+    }
     return ctx;
   };
-  function click(freq = 1000, len = 0.045) {
-    try {
-      const c = ac(), t = c.currentTime;
-      const osc = c.createOscillator(), gain = c.createGain(), lp = c.createBiquadFilter();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, t);
-      osc.frequency.exponentialRampToValueAtTime(freq * 0.8, t + len);
-      lp.type = 'lowpass'; lp.frequency.setValueAtTime(3000, t); lp.Q.value = 0.7;
-      gain.gain.setValueAtTime(0.15, t);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + len);
-      osc.connect(lp).connect(gain).connect(c.destination);
-      osc.start(t); osc.stop(t + len + 0.01);
-    } catch (e) {}
+  // a pure tone with rounded edges, optionally gliding from -> to
+  function tone(from, { to = from, glide = 40, ms, at = 0, vol, attack = 3 }) {
+    const c = ac(), t = c.currentTime + 0.005 + at / 1000, end = t + ms / 1000;
+    const o = c.createOscillator(), g = c.createGain();
+    o.frequency.setValueAtTime(from, t);
+    if (to !== from) o.frequency.exponentialRampToValueAtTime(to, t + glide / 1000);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t + attack / 1000);
+    g.gain.exponentialRampToValueAtTime(0.0001, end);
+    g.gain.linearRampToValueAtTime(0, end + 0.01);
+    o.connect(g).connect(bus);
+    o.start(t); o.stop(end + 0.015);
   }
+  // glass / marimba note: a warm fundamental with overtones that fade first
+  function glass(hz, { at = 0, vol = 0.08, ms = 420 } = {}) {
+    tone(hz, { at, vol, ms });
+    tone(hz * 2, { at, vol: vol * 0.22, ms: ms * 0.5 });
+    tone(hz * 3.95, { at, vol: vol * 0.09, ms: ms * 0.16, attack: 1 });
+  }
+  // soft fingertip tap: a small body that settles in pitch
+  const tap = (hz, vol = 0.09, at = 0) => {
+    tone(hz * 1.7, { to: hz, glide: 10, ms: 42, at, vol, attack: 1.5 });
+    tone(hz * 0.5, { ms: 55, at, vol: vol * 0.45, attack: 2 });
+  };
+  // a quiet breath of air that rises and falls
+  function air({ low, high, ms, vol }) {
+    const c = ac(), t = c.currentTime + 0.005, end = t + ms / 1000, mid = t + ms / 2500;
+    const n = Math.ceil(c.sampleRate * ms / 1000), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    src.buffer = buf;
+    f.type = 'bandpass'; f.Q.value = 1.1;
+    f.frequency.setValueAtTime(low, t); f.frequency.exponentialRampToValueAtTime(high, mid); f.frequency.exponentialRampToValueAtTime(low, end);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, mid); g.gain.linearRampToValueAtTime(0, end);
+    src.connect(f).connect(g).connect(bus);
+    src.start(t);
+  }
+  const RECIPES = {
+    tick:    () => tap(1050, 0.075),
+    pop:     () => { tone(430, { to: 860, glide: 55, ms: 95, vol: 0.1 }); tone(860, { to: 1720, glide: 55, ms: 60, vol: 0.018 }); },
+    swoosh:  () => { air({ low: 480, high: 1900, ms: 190, vol: 0.11 }); tap(700, 0.035); },
+    open:    () => { glass(784, { vol: 0.05, ms: 220 }); glass(1175, { at: 60, vol: 0.055, ms: 340 }); },
+    close:   () => { glass(1175, { vol: 0.045, ms: 180 }); glass(784, { at: 60, vol: 0.05, ms: 280 }); },
+    on:      () => { tap(720, 0.07); glass(988, { at: 25, vol: 0.05, ms: 240 }); },
+    off:     () => { tap(520, 0.07); glass(659, { at: 25, vol: 0.05, ms: 220 }); },
+    fold:    () => tone(440, { to: 264, glide: 70, ms: 90, vol: 0.12 }),      // terminal buttons: the clearer original pair
+    unfold:  () => tone(352, { to: 528, glide: 70, ms: 90, vol: 0.12 }),
+    swap:    () => { glass(659, { vol: 0.045, ms: 220 }); glass(988, { at: 65, vol: 0.045, ms: 260 }); glass(1319, { at: 130, vol: 0.05, ms: 420 }); },
+    success: () => { glass(1047, { vol: 0.065, ms: 420 }); glass(1568, { at: 110, vol: 0.07, ms: 850 }); tone(523, { at: 110, ms: 600, vol: 0.025, attack: 12 }); },
+  };
+  const play = name => { try { ac(); RECIPES[name](); } catch (e) {} };
   function shutter() {
     try {
       const c = ac(), t = c.currentTime;
       const n = Math.floor(0.1 * c.sampleRate), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
       for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
-      const out = c.createGain(); out.gain.value = 1; out.connect(c.destination);
+      const out = c.createGain(); out.gain.value = 0.9; out.connect(bus);
       // one filtered noise burst = one shutter blade
       const blade = (at, hp, bp, q, vol, dur, pan) => {
         const src = c.createBufferSource(); src.buffer = buf;
@@ -57,7 +111,21 @@ const sfx = (function () {
       o.connect(g).connect(out); o.start(t); o.stop(t + 0.045);
     } catch (e) {}
   }
-  return { click, shutter };
+  // a real cat: CC0 recording by Tsester (Wikimedia Commons,
+  // "2015-11-24.νιαούρισμα.Νιάου.noise reduced.flac"). Loaded when the cat scrolls into view.
+  let meowData = null, meowBuf = null, meowNow = null;
+  const loadMeow = () => meowData = meowData || fetch('/assets/meow.mp3').then(r => { if (!r.ok) throw r; return r.arrayBuffer(); }).catch(() => { meowData = null; });
+  async function meow() {
+    try {
+      const c = ac();                                      // inside the tap, so browsers allow sound
+      if (!meowBuf) { const d = await loadMeow(); if (!d) return; meowBuf = await new Promise((ok, no) => c.decodeAudioData(d.slice(0), ok, no)); }
+      if (meowNow) meowNow.stop();
+      const n = c.createBufferSource(), g = c.createGain();
+      n.buffer = meowBuf; n.playbackRate.value = 0.94 + Math.random() * 0.18;   // no two meows are quite the same
+      g.gain.value = 0.22; n.connect(g).connect(bus); n.start(); meowNow = n;
+    } catch (e) {}
+  }
+  return { play, shutter, meow, loadMeow };
 })();
 
 /* ---------- Theme toggle ----------
@@ -106,26 +174,30 @@ document.querySelectorAll('.book-call').forEach(b => b.addEventListener('click',
   }
   if (!frame.src) frame.src = CALENDAR_URL + (CALENDAR_URL.includes('?') ? '&' : '?') + 'embed=true&theme=' + document.documentElement.getAttribute('data-theme');
   modal.classList.add('open');
+  sfx.play('success');
 }));
-function closeModal() { modal.classList.remove('open'); }
+function closeModal() {
+  if (modal.classList.contains('open')) sfx.play('close');
+  modal.classList.remove('open');
+}
 document.getElementById('close-modal').addEventListener('click', closeModal);
 modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 }
 
-/* ---------- Click sound ----------
-   A soft "tick" whenever a link or button is pressed (the theme toggle
-   plays its own shutter sound instead). */
+/* ---------- Click sounds ----------
+   Links and plain buttons get their sound here. Anything with a sound of
+   its own (theme, search, booking, music, photo, cat, terminal) plays it
+   from its action instead, so keyboard shortcuts sound the same. */
 (function () {
-  const skip = el => el.closest('.theme-toggle');
-  document.addEventListener('pointerdown', e => {
-    const el = e.button === 0 && e.target.closest('a, button');
-    if (el && !skip(el)) sfx.click();
-  });
-  document.addEventListener('keydown', e => {
-    const el = document.activeElement;
-    if (e.key === 'Enter' && el && el.matches('a, button') && !skip(el)) sfx.click();
-  });
+  const OWN = '.theme-toggle, #sound-toggle, .book-call, #close-modal, #cmdk, #cmdk-open, #avatar-flip, #isl-play, .light, #cat';
+  document.addEventListener('click', e => {
+    if (!e.isTrusted) return;
+    const el = e.target.closest('a, button');
+    if (!el || el.closest(OWN)) return;
+    if (el.matches('a')) sfx.play(el.target === '_blank' || el.protocol === 'mailto:' ? 'pop' : 'swoosh');
+    else sfx.play('tick');
+  }, true);
 })();
 
 /* ---------- Hover tooltips ----------
@@ -134,7 +206,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal()
 (function () {
   const auto = [
     ['.chip, .tag', el => el.textContent.trim()],
-    ['.icon-btn, .dock a, .dock button, .exp-logo, .hero-socials a', el => el.getAttribute('data-tip') || el.getAttribute('aria-label')],
+    ['.icon-btn, .dock a, .dock button, .exp-logo', el => el.getAttribute('data-tip') || el.getAttribute('aria-label')],
     ['.exp-link', () => 'Visit website'],
     ['.project', el => /github\.com/.test(el.href) ? 'View on GitHub' : 'Open live demo'],
     ['.book-call', () => 'Pick a time on my calendar'],
@@ -157,14 +229,15 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal()
     current = el;
     tip.textContent = el.getAttribute('data-tip');
     tip.classList.toggle('mac', !!el.closest('.dock'));
+    tip.classList.toggle('pop', !!el.closest('#socials'));
     place(el);
     requestAnimationFrame(() => tip.classList.add('show'));
   }
   function place(el) {
     const r = el.getBoundingClientRect();
     const tw = tip.offsetWidth, th = tip.offsetHeight;
-    const above = r.bottom + th + 12 > innerHeight || !!el.closest('.dock');
-    const gap = el.closest('.dock') ? 12 : 8;
+    const above = r.bottom + th + 12 > innerHeight || !!el.closest('.dock, #socials');
+    const gap = el.closest('#socials') ? 14 : el.closest('.dock') ? 12 : 8;
     let left = r.left + r.width / 2 - tw / 2;
     left = Math.max(8, Math.min(left, innerWidth - tw - 8));
     tip.style.left = left + 'px';
@@ -197,6 +270,8 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal()
 
   const svg = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
   const brand = file => `<span class="brand" style="--m:url('${new URL('/assets/icons/' + file, location.href).href}')"></span>`;
+  // real brand logos, borrowed from the dock so there is one copy of each
+  const logo = name => document.querySelector(`.dock a[aria-label="${name}"] svg`)?.outerHTML || I.link;
   const I = {
     home: svg('<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>'),
     user: svg('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'),
@@ -235,26 +310,26 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal()
     { name: 'Navigation', items: [
       { label: 'Home', icon: I.home, run: top },
       { label: 'About', icon: I.user, run: go('about') },
-      { label: 'Tech Stack', icon: I.layers, run: go('stack'), kw: 'skills python react' },
+      { label: 'Stack', icon: I.layers, run: go('stack'), kw: 'tech skills python react fde forward deployed' },
       { label: 'Experience', icon: I.brief, run: go('experience'), kw: 'work weam coinveda' },
       { label: 'Projects', icon: I.box, run: go('projects'), kw: 'shipped previously selected work spendly nft pdf' },
       { label: 'Achievements', icon: I.trophy, run: go('achievements'), kw: 'hackathon' },
       { label: 'Education', icon: I.cap, run: go('education'), kw: 'parul university' },
       { label: 'Contact', icon: I.mail, run: go('contact') },
-      { label: 'Favourites', icon: I.film, run: () => window.__navigate ? window.__navigate('/favourites') : (location.href = '/favourites'), kw: 'movies series anime spider-man suits breaking bad one piece' },
+      { label: 'Favourites', icon: I.film, run: () => window.__navigate ? window.__navigate('/favourites') : (location.href = '/favourites'), kw: 'movies series anime avengers doomsday marvel spider-man suits breaking bad one piece' },
     ]},
     { name: 'Connect', items: [
       { label: 'Book a 30-min call', icon: I.cal, run: () => { const b = document.querySelector('.book-call'); b ? b.click() : window.open(CALENDAR_URL, '_blank', 'noopener'); }, kw: 'meet calendar cal' },
-      { label: 'Email me', icon: I.mail, run: () => { location.href = 'mailto:harshkaptan@gmail.com'; } },
-      { label: 'LinkedIn', icon: I.link, run: open('https://www.linkedin.com/in/harsh-kaptan-ab0a1a253') },
-      { label: 'X (Twitter)', icon: I.link, run: open('https://x.com/harshkaptan') },
-      { label: 'GitHub', icon: I.link, run: open('https://github.com/harshkaptan') },
-      { label: 'Instagram', icon: I.link, run: open('https://www.instagram.com/harsh_kaptan_06') },
+      { label: 'Email me', icon: logo('Email'), run: () => { location.href = 'mailto:harshkaptan@gmail.com'; } },
+      { label: 'LinkedIn', icon: logo('LinkedIn'), run: open('https://www.linkedin.com/in/harsh-kaptan-ab0a1a253') },
+      { label: 'X (Twitter)', icon: logo('X'), run: open('https://x.com/harshkaptan') },
+      { label: 'GitHub', icon: logo('GitHub'), run: open('https://github.com/harshkaptan') },
+      { label: 'Instagram', icon: logo('Instagram'), run: open('https://www.instagram.com/harsh_kaptan_06') },
     ]},
     { name: 'Feature', items: [
       { label: 'Toggle theme', icon: I.sun, keys: ['D'], run: () => document.querySelector('.theme-toggle').click(), kw: 'dark light mode' },
       ...(onHome ? [
-        { label: 'Play / pause music', icon: I.music, keys: ['M'], run: () => toggleMusic(), kw: 'spotify blinding lights' },
+        { label: 'Play / pause music', icon: I.music, keys: ['M'], run: () => toggleMusic(), kw: 'spotify blinding lights sound mute unmute volume' },
         { label: 'Switch profile photo', icon: I.user, keys: ['P'], run: () => { top(); setTimeout(() => window.__flipAvatar && window.__flipAvatar(), 350); }, kw: 'avatar real photo picture' },
         { label: 'Wake the cat', icon: I.cat, run: () => { top(); setTimeout(() => { const c = document.getElementById('cat'); c.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => c.click(), 600); }, 50); } },
       ] : []),
@@ -290,14 +365,28 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal()
   function show() {
     if (!root.hidden) return;
     root.hidden = false; document.body.classList.add('cmdk-lock');
+    sfx.play('open');
     input.value = ''; sel = 0; render();
     setTimeout(() => input.focus(), 0);
   }
-  function hide() {
+  function hide(silent) {
+    if (silent !== true) sfx.play('close');
     root.hidden = true; document.body.classList.remove('cmdk-lock');
     openBtn.focus({ preventScroll: true });
   }
-  function run(i) { const it = flat[i]; if (!it) return; hide(); it.run(); }
+  // same sound as the matching click on the page; null = the action plays its own
+  function soundFor(label) {
+    if (/^(Book|Toggle|Play|Switch|Wake|Sound)/.test(label)) return null;
+    if (/^Close/.test(label)) return 'close';
+    return /^(Open in|Email|LinkedIn|X |GitHub|Instagram)/.test(label) ? 'pop' : 'swoosh';
+  }
+  function run(i) {
+    const it = flat[i]; if (!it) return;
+    hide(true);
+    const sound = soundFor(it.label);
+    if (sound) sfx.play(sound);
+    it.run();
+  }
 
   openBtn.addEventListener('click', show);
   document.getElementById('cmdk-close').addEventListener('click', hide);

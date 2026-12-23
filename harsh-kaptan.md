@@ -2,8 +2,11 @@
 
 > Humans are busy. Machines are learning.
 
-22. Engineer. Mostly yapping about AI & Web3, occasionally shipping it. AI associate at [Weam.ai](https://weam.ai).
+22. AI orchestrator & GTM engineer. Yapping about AI & Web3. AI associate at [Weam.ai](https://weam.ai).
 
+Harsh Kaptan works on AI orchestration, go-to-market (GTM) engineering and growth marketing, and builds with Python, FastAPI, React and Next.js.
+
+- Website: https://harshkaptan.vercel.app
 - Email: harshkaptan@gmail.com
 - Book a 30-min call: https://cal.com/harsh-kaptan-vn7q9v/secret
 - LinkedIn: https://www.linkedin.com/in/harsh-kaptan-ab0a1a253
@@ -12,36 +15,39 @@
 
 ## About
 
-- **Day job:** AI associate at Weam.ai. I help franchise brands replace 40 open spreadsheet tabs with stuff that just works.
+- **Day job:** AI associate at Weam.ai. I point AI at outbound, wire LLMs into workflows, and post until franchise brands notice.
 - **The test:** developer by background, so I only ask one question. Does it survive Monday morning, or just the demo?
 - **Bad habit:** I try every AI tool the week it drops. Most get uninstalled. The good ones get a tweet.
 - **Side quests:** hackathons, Web3 rabbit holes, and podcast notes nobody asked for.
 - **Currently:** missing Gandhi ji. In my wallet.
 - **The plan:** hustle till this section isn't needed.
 
-- Focus: AI workflows, automation & applied LLMs
+- Focus: AI orchestration, GTM & growth marketing
 - Exploring: AI agents, Web3, product
 - Offline: music, networking & trying to build a good physique
 
-## Tech Stack
+## Stack
 
-- **Languages:** Python, JavaScript, HTML, CSS, SQL
-- **Frontend:** React, Next.js, TypeScript, Tailwind CSS
-- **Backend & Data:** FastAPI, Node.js, Pydantic, Supabase, PostgreSQL, REST APIs
-- **CMS:** WordPress, Webflow
-- **AI Engineering:** LLM Integration, AI Orchestration, AI Workflows & Agents
-- **Tools & Cloud:** Git, GitHub, Vercel, VS Code
+- **Forward deployed:** Client discovery, Product scoping, AI solution design, Rapid prototyping, API integration, Workflow automation, Live demos, End-to-end delivery
+- **GTM:** Outbound, Inbound, ICP research, Lead generation, Lead enrichment, Account research, Outreach automation, Pipeline tracking
+- **Languages:** TypeScript, JavaScript, Python
+- **AI:** LLM API integration, Gemini, Structured outputs, Prompt engineering, AI agents, AI orchestration, RAG, AI-assisted UI design
+- **Frontend:** React, Next.js, Tailwind CSS, HTML, CSS
+- **Backend:** FastAPI, Node.js, Pydantic, REST APIs
+- **Data:** SQL, PostgreSQL, Supabase
+- **Deploy & tools:** Git, GitHub, Vercel, VS Code
 
 ## Experience
 
-### Weam.ai — AI Associate
-*Jul 2026 – Present*
+### Weam.ai — AI Associate · AI Orchestrator, GTM & Growth Marketing
+*07.2026 – Present*
 
-- Help franchise and multi-unit brands bring AI into day-to-day operations.
-- Design AI-powered workflows across marketing, local operations, reporting and customer support.
+- **GTM:** Run AI-assisted outbound to multi-location franchises, covering ICP qualification, account research, decision-maker mapping, and personalised email and LinkedIn outreach.
+- **AI orchestration:** Connect LLMs, research tools and reusable prompt systems into human-reviewed workflows for prospecting, copywriting and design, and prototype AI demos for sales conversations.
+- **Growth marketing:** Plan and create LinkedIn posts, carousels, campaigns and visual explainers to grow Weam's visibility among franchise brands.
 
 ### CoinVeda — AI Orchestrator
-*Feb 2026 – May 2026 · Dubai, UAE (Remote)*
+*02.2026 – 05.2026 · Dubai, UAE (Remote)*
 
 - Led AI-driven growth and content operations using prompt engineering, GenAI video and AI workflows.
 - Supported business development with AI-assisted outreach, lead management and pipeline tracking.
@@ -68,6 +74,6 @@
 
 ## Favourites
 
-- **Movies:** Spider-Man, The Hangover, The Social Network
+- **Movies:** Avengers: Doomsday, Spider-Man, The Hangover, The Social Network
 - **Series:** Suits, Silicon Valley, Breaking Bad, Better Call Saul
 - **Anime:** One Piece

@@ -26,7 +26,20 @@
   const el = document.getElementById('view-count');
   if (!el) return;
   const isLocal = ['localhost', '127.0.0.1', ''].includes(location.hostname);
-  const show = n => { el.textContent = Number(n).toLocaleString('en-US'); };
+  // digits roll to the new number like an odometer
+  const pill = document.getElementById('views');
+  const show = n => {
+    const text = Number(n).toLocaleString('en-US');
+    pill.setAttribute('aria-label', text + ' page views');
+    const shape = text.replace(/\d/g, '0');
+    if (el.dataset.shape !== shape) {
+      el.dataset.shape = shape;
+      el.innerHTML = [...text].map(ch => /\d/.test(ch) ? '<span class="col"><span>' + [...'0123456789'].map(d => '<b>' + d + '</b>').join('') + '</span></span>' : '<span>' + ch + '</span>').join('');
+      void el.offsetWidth;
+    }
+    const digits = text.replace(/\D/g, '');
+    el.querySelectorAll('.col > span').forEach((c, i) => { c.style.transform = 'translateY(-' + digits[i] * 16 + 'px)'; });
+  };
 
   // 1) show something right away: this browser's last count, else the baseline in the HTML
   let cached = null;
@@ -56,6 +69,7 @@
     }
     if (value == null) return;               // keep the instant number on screen
     show(value);
+    pill.classList.add('live');
     try { localStorage.setItem('hk-views', String(value)); } catch (e) {}
   })();
 })();
@@ -101,11 +115,13 @@
   const bubble = document.createElement('span'); bubble.className = 'bubble'; bubble.textContent = '!'; bubble.setAttribute('aria-hidden', 'true'); cat.appendChild(bubble);
   let t = null;
   function wake() {
+    sfx.meow();
     cat.classList.remove('awake'); void cat.offsetWidth;
     cat.classList.add('awake'); draw(true);
     clearTimeout(t);
     t = setTimeout(() => { cat.classList.remove('awake'); draw(false); }, 1800);
   }
+  new IntersectionObserver((es, o) => { if (es.some(e => e.isIntersecting)) { o.disconnect(); sfx.loadMeow(); } }, { rootMargin: '300px' }).observe(cat);
   cat.addEventListener('click', wake);
   cat.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); wake(); } });
 })();
@@ -127,6 +143,15 @@ const card = document.getElementById('music-card');
 const island = document.getElementById('island');
 const hint = document.getElementById('music-hint');
 const els = { cur: document.getElementById('isl-cur'), left: document.getElementById('isl-left'), fill: document.getElementById('isl-fill'), bar: island.querySelector('.isl-bar') };
+const speaker = document.getElementById('sound-toggle');
+// a visitor who paused the song isn't surprised by it on their next visit
+let musicOff = false, pausedAt = -1e9;
+try { musicOff = localStorage.getItem('hk-music') === 'off'; } catch (e) {}
+function rememberMusic(off) {
+  musicOff = off;
+  if (off) pausedAt = performance.now();
+  try { localStorage.setItem('hk-music', off ? 'off' : 'on'); } catch (e) {}
+}
 let spotify = null, started = false, wantPlay = true, apiRequested = false;
 const START_AT = 7;        // seconds: skip the intro on the first play
 let introSkipped = false;
@@ -140,13 +165,18 @@ function paintProgress() {
   els.left.textContent = '-' + fmt(track.dur - pos);
   els.fill.style.width = (track.dur ? (pos / track.dur) * 100 : 0) + '%';
 }
-(function tick() { if (track.playing) paintProgress(); requestAnimationFrame(tick); })();
+// only runs while the song plays, so an idle page does no work
+let ticking = 0;
+function tick() { ticking = 0; if (track.playing) { paintProgress(); ticking = requestAnimationFrame(tick); } }
 
 function setPlaying(playing) {
   track.playing = playing;
+  if (playing && !ticking) ticking = requestAnimationFrame(tick);
   island.classList.toggle('is-playing', playing);
   island.classList.toggle('is-compact', !playing && !started);
   island.querySelector('#isl-play').setAttribute('aria-label', playing ? 'Pause' : 'Play');
+  const label = playing ? 'Pause music' : 'Play music';
+  speaker.setAttribute('aria-pressed', String(!playing)); speaker.setAttribute('aria-label', label); speaker.setAttribute('data-tip', label + ' (M)');
 }
 
 window.onSpotifyIframeApiReady = (IFrameAPI) => {
@@ -164,6 +194,8 @@ window.onSpotifyIframeApiReady = (IFrameAPI) => {
           introSkipped = true;
           if (e.data.position < (START_AT - 1) * 1000) controller.seek(START_AT);
         }
+        // the jump to 0:07 can restart a song that was paused at that very moment: pause it again
+        if (playing && musicOff && performance.now() - pausedAt < 2500) controller.pause();
         track.pos = e.data.position; track.at = performance.now();
         if (e.data.duration) track.dur = e.data.duration;
         if (playing && !started) {
@@ -178,11 +210,11 @@ window.onSpotifyIframeApiReady = (IFrameAPI) => {
       // (A blocked play() leaves Spotify's player stuck, so we check first
       // with a tiny silent clip; otherwise the first click starts it.)
       controller.addListener('ready', () => {
-        if (!wantPlay || started) return;
+        if (!wantPlay || started || musicOff) return;
         if (interacted) { controller.play(); return; }
         const probe = new Audio('/assets/silence.wav');
         const ok = probe.play();
-        if (ok && ok.then) ok.then(() => { probe.pause(); if (!started) controller.play(); }).catch(() => {});
+        if (ok && ok.then) ok.then(() => { probe.pause(); if (!started && !musicOff) controller.play(); }).catch(() => {});
       });
     }
   );
@@ -211,8 +243,8 @@ let interacted = false;
 
 // fallback: if the browser blocked autoplay, the first interaction starts it
 function startMusic(e) {
-  if (started) return;
-  if (e && e.target.closest && e.target.closest('#island')) return;     // the island handles its own taps
+  if (started || musicOff) return;
+  if (e && e.target.closest && e.target.closest('#island, #sound-toggle')) return;     // the island handles its own taps
   if (e && e.type === 'keydown' && e.key && e.key.toLowerCase() === 'm') return; // 'M' is the music shortcut
   interacted = true;
   if (spotify) spotify.play();               // inside the click itself = allowed to play sound
@@ -220,11 +252,18 @@ function startMusic(e) {
 }
 EVENTS.forEach(t => addEventListener(t, startMusic, { capture: true, passive: true }));
 
-function toggleMusic() {
+function playSong() {
   interacted = true;
   if (!spotify) { wantPlay = true; loadSpotify(); return; }
-  if (!started) spotify.play(); else spotify.togglePlay();
+  if (!started) spotify.play(); else if (!track.playing) spotify.togglePlay();
 }
+// One play / pause for the song, shared by the header speaker, the island's
+// button, the M key and the search box. It never touches the click sounds.
+function toggleMusic() {
+  if (track.playing) { sfx.play('off'); rememberMusic(true); spotify.pause(); }
+  else { sfx.play('on'); rememberMusic(false); playSong(); }
+}
+speaker.addEventListener('click', toggleMusic);
 
 // island controls
 island.addEventListener('click', e => {
@@ -253,8 +292,8 @@ paintProgress();
   if (!term) return;
   term.querySelector('.lights').addEventListener('click', e => {
     const btn = e.target.closest('.light'); if (!btn) return;
-    if (btn.dataset.act === 'max') { term.classList.remove('is-min'); term.classList.toggle('is-max'); }
-    else { term.classList.remove('is-max'); term.classList.toggle('is-min'); }
+    if (btn.dataset.act === 'max') { term.classList.remove('is-min'); sfx.play(term.classList.toggle('is-max') ? 'unfold' : 'fold'); }
+    else { term.classList.remove('is-max'); sfx.play(term.classList.toggle('is-min') ? 'fold' : 'unfold'); }
   });
 })();
 
@@ -271,7 +310,7 @@ paintProgress();
     '/achievements': 'achievements', '/education': 'education', '/contact': 'contact', '/favourites': 'FAV',
   };
   const ID_TO_PATH = Object.fromEntries(Object.entries(ROUTES).filter(([, id]) => id && id !== 'FAV').map(([p, id]) => [id, p]));
-  const TITLES = { home: 'Harsh Kaptan', fav: 'Favourites · Harsh Kaptan' };
+  const TITLES = { home: document.title, fav: 'Favourites · Harsh Kaptan' };
   const norm = p => { p = p.replace(/\/index(\.html)?$/, '/').replace(/\.html$/, '').replace(/(.)\/$/, '$1'); return p in ROUTES ? p : null; };
 
   function render(path, smooth) {
@@ -308,6 +347,31 @@ paintProgress();
     e.preventDefault();
     navigate(path);
   });
+  // side index: mark the section in view
+  const index = [...document.querySelectorAll('#index-nav a')].map(a => ({ a, el: document.getElementById(ROUTES[a.getAttribute('href')]) }));
+  let queued = false, pinned = null, settled = true;
+  function markIndex() {
+    queued = false;
+    if (homeMain.classList.contains('fav-mode')) return;
+    const line = innerHeight * 0.35;
+    let cur = index[0];
+    index.forEach(x => { if (x.el && x.el.getBoundingClientRect().top <= line) cur = x; });
+    if (pinned) cur = pinned;
+    index.forEach(x => { if (x === cur) x.a.setAttribute('aria-current', 'true'); else x.a.removeAttribute('aria-current'); });
+  }
+  let settle = 0;
+  const queueMark = () => { if (!queued) { queued = true; requestAnimationFrame(markIndex); } };
+  index.forEach(x => x.a.addEventListener('click', () => { pinned = x; settled = false; clearTimeout(settle); settle = setTimeout(() => { settled = true; }, 700); queueMark(); }));
+  ['wheel', 'touchmove', 'keydown'].forEach(t => addEventListener(t, () => { pinned = null; }, { passive: true }));
+  addEventListener('popstate', () => { pinned = null; });
+  addEventListener('scroll', () => {
+    if (pinned && settled) pinned = null;                 // the visitor is scrolling now
+    else if (pinned) { clearTimeout(settle); settle = setTimeout(() => { settled = true; }, 250); }
+    queueMark();
+  }, { passive: true });
+  addEventListener('resize', queueMark);
+  markIndex();
+
   addEventListener('popstate', () => render(norm(location.pathname) || '/', false));
 
   // first load: honour the URL (and tidy up old #hash / .html links)
@@ -345,7 +409,7 @@ paintProgress();
     card.setAttribute('aria-label', real ? 'Switch to the illustration' : 'Switch to my real photo');
   }
   function restart() { clearInterval(timer); timer = setInterval(() => { if (!document.hidden) swap(); }, EVERY); }
-  function manual() { swap(); restart(); }
+  function manual() { sfx.play('swap'); swap(); restart(); }
   card.addEventListener('click', manual);
   window.__flipAvatar = manual;
   restart();
@@ -480,4 +544,119 @@ paintProgress();
   document.addEventListener('pointerdown', e => { if (open && !wrap.contains(e.target)) setOpen(false); });
   wrap.addEventListener('focusout', e => { if (!wrap.contains(e.relatedTarget)) setOpen(false); });
   // keyboard: Tab to the pill, then Enter/Space opens it (a click with no pointer type)
+})();
+
+/* ---------- Social row magnify ----------
+   The icon under the cursor grows 15%; neighbours within 80px grow less
+   (cosine falloff) and slide apart so nothing overlaps. */
+(function () {
+  const row = document.getElementById('socials');
+  if (!row || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const items = [...row.children], REACH = 80, GROW = 0.15;
+  let centers = [], size = 34;
+  const reset = () => { row.classList.remove('active'); items.forEach(li => { li.style.transform = ''; }); };
+  row.addEventListener('pointerenter', () => {
+    const left = row.getBoundingClientRect().left - row.offsetLeft;   // layout positions, unaffected by the magnify
+    size = items[0].offsetWidth;
+    centers = items.map(li => left + li.offsetLeft + size / 2);
+  });
+  row.addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse' || !centers.length) return;
+    row.classList.add('active');
+    const grow = centers.map(c => { const d = Math.abs(e.clientX - c); return d < REACH ? GROW * Math.cos(d / REACH * Math.PI / 2) ** 2 : 0; });
+    items.forEach((li, i) => {
+      let shift = 0;
+      grow.forEach((g, j) => { shift += j < i ? g : j > i ? -g : 0; });
+      li.style.transform = `translateX(${(shift * size / 2).toFixed(2)}px) scale(${(1 + grow[i]).toFixed(4)})`;
+    });
+  });
+  row.addEventListener('pointerleave', reset);
+})();
+
+/* ---------- Cover words: ribbed gradient that follows the cursor ----------
+   Masked to the letters in CSS. Drawn with WebGL, set up on the first hover and only running while hovered. */
+(function () {
+  const banner = document.querySelector('.banner'), canvas = document.querySelector('.banner-glow');
+  if (!banner || !canvas || !matchMedia('(hover: hover)').matches || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const VERT = 'attribute vec2 pos; void main() { gl_Position = vec4(pos, 0.0, 1.0); }';
+  const FRAG = `
+    precision highp float;
+    uniform vec2 res; uniform float t; uniform vec2 mouse;
+    float blob(vec2 d) { return exp(-dot(d, d)); }
+    float grain(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    void main() {
+      vec2 uv = gl_FragCoord.xy / res;
+      float wide = res.x / res.y, count = floor(res.x / res.y * 14.0);
+      float x = fract(uv.x * count);                       // 0..1 across one rib
+      float bend = (x - 0.5) * 3.4 / count;                // each rib bends the light behind it
+      vec2 p = vec2((uv.x - bend) * wide, uv.y);
+      vec2 m = vec2(mouse.x * wide, mouse.y);
+      float core = blob((p - m) / vec2(0.30, 1.3));
+      float halo = blob((p - m) / vec2(0.62, 1.8));
+      // the banner's own two colours: they trade places around the cursor
+      vec3 navy = vec3(0.161, 0.212, 0.314), orange = vec3(0.776, 0.455, 0.216);
+      float top = step(0.5, uv.y);
+      vec3 base = mix(orange, navy, top), lit = mix(navy, orange, top);
+      vec3 col = mix(base, lit, smoothstep(0.18, 0.72, halo));
+      col = mix(col, lit + mix(vec3(0.02, 0.05, 0.12), vec3(0.12, 0.09, 0.02), top), smoothstep(0.35, 0.95, core));
+      col *= 0.90 + 0.18 * x;                              // rib shading
+      col += 0.05 * smoothstep(0.88, 1.0, x);              // bright rib edge
+      col += (grain(gl_FragCoord.xy) - 0.5) * 0.06;
+      gl_FragColor = vec4(col, 1.0);
+    }`;
+  let draw = null, raf = 0, off = 0, tried = false;
+  const to = { x: .5, y: .5 }, at = { x: .5, y: .5 };
+
+  function setup() {
+    tried = true;
+    const gl = canvas.getContext('webgl', { antialias: false });
+    if (!gl) return;
+    const prog = gl.createProgram();
+    [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]].forEach(([type, src]) => {
+      const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh); gl.attachShader(prog, sh);
+    });
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return;
+    gl.useProgram(prog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const pos = gl.getAttribLocation(prog, 'pos');
+    gl.enableVertexAttribArray(pos); gl.vertexAttribPointer(pos, 2, gl.FLOAT, false, 0, 0);
+    const u = n => gl.getUniformLocation(prog, n), uRes = u('res'), uT = u('t'), uM = u('mouse');
+    draw = now => {
+      const r = Math.min(devicePixelRatio || 1, 2), w = Math.round(canvas.clientWidth * r), h = Math.round(canvas.clientHeight * r);
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      gl.viewport(0, 0, w, h);
+      gl.uniform2f(uRes, w, h); gl.uniform1f(uT, now / 1000); gl.uniform2f(uM, at.x, at.y);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    };
+  }
+  function frame(now) {
+    at.x += (to.x - at.x) * .09; at.y += (to.y - at.y) * .09;   // the light trails the cursor
+    draw(now); raf = requestAnimationFrame(frame);
+  }
+  const aim = e => { const b = banner.getBoundingClientRect(); to.x = (e.clientX - b.left) / b.width; to.y = 1 - (e.clientY - b.top) / b.height; };
+  banner.addEventListener('pointerenter', e => {
+    if (e.pointerType === 'touch') return;
+    if (!tried) setup();
+    if (!draw) return;
+    aim(e); clearTimeout(off);
+    if (!raf) { at.x = to.x; at.y = to.y; raf = requestAnimationFrame(frame); }
+    banner.classList.add('lit');
+  });
+  banner.addEventListener('pointermove', aim, { passive: true });
+  banner.addEventListener('pointerleave', () => {
+    banner.classList.remove('lit');
+    off = setTimeout(() => { cancelAnimationFrame(raf); raf = 0; }, 750);
+  });
+})();
+
+/* ---------- Greeting above About ----------
+   Follows the visitor's own clock. Only two greetings on purpose:
+   morning from 5am to noon, evening for the rest of the day. */
+(function () {
+  const el = document.getElementById('greeting');
+  if (!el) return;
+  const greet = () => { const h = new Date().getHours(), g = h >= 5 && h < 12 ? 'Good morning' : 'Good evening'; if (el.textContent !== g) el.textContent = g; };
+  greet(); setInterval(greet, 30000);
 })();

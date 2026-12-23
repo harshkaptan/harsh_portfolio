@@ -51,12 +51,15 @@ module.exports = async (req, res) => {
   const count = req.method === 'POST';
   if (!count && req.method !== 'GET') return res.status(405).json({ error: 'use GET or POST' });
 
+  // only our own pages may add a view
+  const from = req.headers['sec-fetch-site'];
+  if (count && from && from !== 'same-origin') return res.status(403).json({ error: 'not allowed' });
+
   const rest = restEnv();
   const urlKey = findKey('REDIS_URL') || findKey('KV_URL');
   if (!rest && !urlKey) {
-    // names only (never values), to make setup problems easy to spot
-    const seen = Object.keys(process.env).filter(k => /REDIS|KV_|UPSTASH/.test(k));
-    return res.status(503).json({ error: 'counter storage not connected', seen });
+    // no value: the page falls back to its backup counter (a 200 keeps the browser console clean)
+    return res.status(200).json({ value: null });
   }
   try {
     const value = rest ? await viaRest(rest, count) : await viaRedisUrl(process.env[urlKey], count);
