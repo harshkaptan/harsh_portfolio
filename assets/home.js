@@ -384,13 +384,19 @@ paintProgress();
 
 /* ---------- Banner video ----------
    Plays muted on loop. Paused when scrolled out of view (saves battery)
-   and for visitors who prefer reduced motion (the poster frame shows). */
+   and for visitors who prefer reduced motion (the still picture shows). */
 (function () {
   const v = document.querySelector('.banner-video');
   if (!v) return;
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { v.removeAttribute('autoplay'); v.pause(); return; }
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const play = () => { const p = v.play(); if (p) p.catch(() => {}); };
-  new IntersectionObserver(([e]) => (e.isIntersecting ? play() : v.pause())).observe(v);
+  // the still picture shows first; exactly one video file loads once the page is ready
+  const begin = () => {
+    v.muted = true;
+    v.src = '/assets/' + (matchMedia('(max-width: 760px)').matches && v.canPlayType('video/mp4; codecs="avc1.42E01E"') ? 'banner-800.mp4' : v.canPlayType('video/webm; codecs="vp9"') ? 'banner.webm' : 'banner.mp4');
+    new IntersectionObserver(([e]) => (e.isIntersecting ? play() : v.pause())).observe(v);
+  };
+  if (document.readyState === 'complete') begin(); else addEventListener('load', begin, { once: true });
 })();
 
 /* ---------- Profile photo switch ----------

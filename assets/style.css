@@ -133,6 +133,7 @@ nav.top .inner {
 }
 .banner img, .banner video { display: block; width: 100%; height: 100%; }
 .banner img, .banner video { object-fit: cover; object-position: center; }
+.banner video { position: absolute; inset: 0; }   /* plays on top of the still picture */
 .hero { padding-top: 0; }
 .hero-row { display: flex; gap: 22px; align-items: flex-end; margin-top: -58px; position: relative; z-index: 2; }
 .hero-row > .hero-meta { margin-top: 70px; }
@@ -169,6 +170,8 @@ button.avatar:focus-visible { outline: 2px solid var(--accent); outline-offset: 
 }
 .status-row { margin-top: 22px; display: flex; flex-wrap: wrap; gap: 8px; }
 .status-row .status { margin-top: 0; }
+/* one per line on phones: the city name can't re-wrap the row and push the page around */
+@media (max-width: 640px) { .status-row { flex-direction: column; align-items: flex-start; } }
 /* time pill that grows into an availability card (after xevrion.dev) */
 .lt-wrap { position: relative; height: 34px; width: var(--pill-w, 200px); flex-shrink: 0; max-width: 100%; }
 .lt-card {
@@ -611,7 +614,7 @@ body.cmdk-lock { overflow: hidden; }
 
 /* ---------- Favourites (styled after samworks.vercel.app/favourites) ---------- */
 @font-face { font-family: 'Instrument Serif'; src: url('fonts/InstrumentSerif-Regular.woff2') format('woff2'); font-weight: 400; font-display: swap; }
-@font-face { font-family: 'Inter'; src: url('fonts/Inter-Variable.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'Inter'; src: url('fonts/Inter-Latin.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
 .nav-links a.active { color: var(--text); }
 .fav-back-row { padding: 18px 28px; border-bottom: 1px solid var(--edge); position: relative; }
 .fav-back {
@@ -755,7 +758,7 @@ h2 { flex-wrap: wrap; row-gap: 4px; }
 
 /* ---------- Social row (after karandev.in) ----------
    Real brand logos; icons magnify and slide apart around the cursor. */
-@font-face { font-family: 'Caveat'; src: url('fonts/Caveat-Regular.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Caveat'; src: url('fonts/Caveat-Latin.woff2') format('woff2'); font-weight: 400; font-display: swap; }
 .social-row {
   --spring: linear(0, .05 4%, .42 14%, .84 26%, 1.02 35%, 1.05 43%, 1.03 55%, 1 70%, .998 85%, 1);
   position: relative; padding: 15px 28px; border-top: 1px solid var(--edge);
@@ -936,9 +939,12 @@ nav.top .inner { gap: 14px; }
    letters, so the rest of the picture never changes. */
 .banner-glow {
   position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; transition: opacity .5s ease;
-  -webkit-mask: url(/assets/banner-words.webp) center / cover no-repeat; mask: url(/assets/banner-words.webp) center / cover no-repeat;
 }
 .banner.lit .banner-glow { opacity: 1; }
+@media (hover: hover) { .banner-glow {
+  -webkit-mask: url(/assets/banner-words.webp) center / cover no-repeat; mask: url(/assets/banner-words.webp) center / cover no-repeat;
+} }
+@media (hover: none) { .banner-glow { display: none; } }
 
 .cmdk-item .ico:has(.brand-logo, [fill="currentColor"]) { color: var(--text); }
 .cmdk-lock .tip { visibility: hidden; }
