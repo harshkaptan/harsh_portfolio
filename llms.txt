@@ -31,11 +31,11 @@ Harsh Kaptan works on AI orchestration, go-to-market (GTM) engineering and growt
 - **Forward deployed:** Client discovery, Product scoping, AI solution design, Rapid prototyping, API integration, Workflow automation, Live demos, End-to-end delivery
 - **GTM:** Outbound, Inbound, ICP research, Lead generation, Lead enrichment, Account research, Outreach automation, Pipeline tracking
 - **Languages:** TypeScript, JavaScript, Python
-- **AI:** LLM API integration, Gemini, Structured outputs, Prompt engineering, AI agents, AI orchestration, RAG, AI-assisted UI design
+- **AI:** LLM API integration, Structured outputs, Prompt engineering, AI agents, AI orchestration, RAG, AI-assisted UI design
 - **Frontend:** React, Next.js, Tailwind CSS, HTML, CSS
 - **Backend:** FastAPI, Node.js, Pydantic, REST APIs
 - **Data:** SQL, PostgreSQL, Supabase
-- **Deploy & tools:** Git, GitHub, Vercel, VS Code
+- **Deploy & tools:** Git, GitHub, Vercel
 
 ## Experience
 
