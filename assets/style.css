@@ -212,6 +212,8 @@ button.avatar:focus-visible { outline: 2px solid var(--accent); outline-offset: 
 .lt-moon { fill: var(--text); }
 .lt-moon-cut { fill: var(--surface); }
 .lt-time { min-width: 52px; }
+.my-time { margin-top: 10px; padding-left: 2px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.my-time time { color: var(--text); font-weight: 500; }
 .intro { margin-top: 22px; color: var(--muted); text-wrap: balance; }
 .intro p + p { margin-top: 10px; }
 .chip-inline {

@@ -420,10 +420,10 @@ paintProgress();
 })();
 
 /* ---------- Visitor's local time ----------
-   Shows the viewer's own city and current time, with a little sky arc:
+   Shows the viewer's own country and current time, with a little sky arc:
    the sun travels across it from 6am to 6pm, the moon from 6pm to 6am.
-   City comes from /api/geo (Vercel's IP-based location); if that isn't
-   available, it's guessed from the browser's time zone. */
+   Country comes from /api/geo (Vercel's IP-based location; cities are too
+   often wrong). The line below always shows my own time in India. */
 (function () {
   const placeEl = document.getElementById('lt-place');
   const timeEl = document.getElementById('lt-time');
@@ -431,9 +431,14 @@ paintProgress();
   if (!placeEl || !timeEl || !body) return;
   const fmt = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', hour12: true });
 
+  const mineEl = document.getElementById('my-time');
+  const mineFmt = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true });
+  const tidy = t => t.replace(/\s?([AP])\.?M\.?/i, (m, a) => a.toLowerCase() + 'm').replace(/\s/g, '');
+
   function tick() {
     const now = new Date();
-    timeEl.textContent = fmt.format(now).replace(/\s?([AP])\.?M\.?/i, (m, a) => a.toLowerCase() + 'm').replace(/\s/g, '');
+    timeEl.textContent = tidy(fmt.format(now));
+    if (mineEl) { mineEl.textContent = tidy(mineFmt.format(now)); mineEl.dateTime = now.toISOString(); }
     timeEl.dateTime = now.toISOString();
     const h = now.getHours() + now.getMinutes() / 60;
     const day = h >= 6 && h < 18;
@@ -448,14 +453,10 @@ paintProgress();
   tick();
   setTimeout(function again() { tick(); setTimeout(again, 60000 - (Date.now() % 60000) + 50); }, 60000 - (Date.now() % 60000) + 50);
 
-  // place: guess from time zone first (instant), then refine with the real city
-  const tz = (Intl.DateTimeFormat().resolvedOptions().timeZone || '').split('/').pop().replace(/_/g, ' ');
-  const tzCity = ({ Calcutta: 'Kolkata', Saigon: 'Ho Chi Minh City', Kiev: 'Kyiv' })[tz] || tz;
-  if (tzCity) placeEl.textContent = tzCity;
   const countryName = code => { try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(code); } catch (e) { return code; } };
   fetch('/api/geo', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(g => {
-    if (!g || (!g.city && !g.country)) return;
-    placeEl.textContent = [g.city, g.country && countryName(g.country)].filter(Boolean).join(', ');
+    if (!g || !g.country) return;
+    placeEl.textContent = countryName(g.country);
   }).catch(() => {});
 })();
 
