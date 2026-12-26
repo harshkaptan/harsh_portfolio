@@ -310,7 +310,6 @@ paintProgress();
     '/achievements': 'achievements', '/education': 'education', '/contact': 'contact', '/favourites': 'FAV',
   };
   const ID_TO_PATH = Object.fromEntries(Object.entries(ROUTES).filter(([, id]) => id && id !== 'FAV').map(([p, id]) => [id, p]));
-  const TITLES = { home: document.title, fav: 'Favourites · Harsh Kaptan' };
   const norm = p => { p = p.replace(/\/index(\.html)?$/, '/').replace(/\.html$/, '').replace(/(.)\/$/, '$1'); return p in ROUTES ? p : null; };
 
   function render(path, smooth) {
@@ -319,7 +318,6 @@ paintProgress();
     // keep the music card on screen as a mini player so the song never stops
     homeMain.classList.toggle('fav-mode', fav);
     favMain.hidden = !fav;
-    document.title = fav ? TITLES.fav : TITLES.home;
     document.querySelectorAll('.nav-links a[data-route]').forEach(a => a.classList.toggle('active', a.getAttribute('href') === path && path !== '/'));
     if (fav) { scrollTo(0, 0); return; }
     const el = target && document.getElementById(target);
